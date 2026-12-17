@@ -732,9 +732,12 @@ def extract_code_locations(ir_content: str) -> Dict[int, str]:
     """
     line_to_loc = {}
     for i, line in enumerate(ir_content.split("\n"), start=1):
-        if m := CODE_LOC_PATTERN.search(line):
+        # Both patterns start with ".*", so match() finds the same match that
+        # search() would. search() also retries from every later offset when a
+        # line has no location, which is quadratic in the line length.
+        if m := CODE_LOC_PATTERN.match(line):
             line_to_loc[i] = m.group(1) or "0"
-        elif m := DIRECT_FILE_PATTERN.search(line):
+        elif m := DIRECT_FILE_PATTERN.match(line):
             file_path, ln, col = m.groups()
             line_to_loc[i] = f"direct:{file_path}:{ln}:{col}"
     return line_to_loc

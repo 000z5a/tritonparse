@@ -5,6 +5,7 @@ import unittest
 
 from tests.test_utils import get_sass_test_file
 from tritonparse.parse.ir_parser import (
+    extract_code_locations,
     extract_llvm_dbg_mappings,
     extract_loc_definitions,
     extract_ptx_amdgcn_mappings,
@@ -393,6 +394,29 @@ class TestPtxEntryFallback(unittest.TestCase):
 
 class TestIRParser(unittest.TestCase):
     """Tests for IR parsing functions."""
+
+    def test_extract_code_locations(self):
+        """Each line maps to its trailing #loc, or to its last direct loc."""
+        ir = "\n".join(
+            [
+                "module {",
+                '  tt.func @k(%a: i32 loc("/k.py":3:10), %b: i32 loc("/k.py":4:12)) {',
+                "    %0 = tt.get_program_id x : i32 loc(#loc5)",
+                "    tt.return loc(#loc)",
+                "    %1 = arith.constant 0 : i32 " + "x" * 5000,
+                "  } loc(#loc2)",
+            ]
+        )
+
+        self.assertEqual(
+            extract_code_locations(ir),
+            {
+                2: "direct:/k.py:4:12",
+                3: "5",
+                4: "0",
+                6: "2",
+            },
+        )
 
     def test_callsite_parsing(self):
         """Test parsing of callsite locations in TTIR/TTGIR"""
